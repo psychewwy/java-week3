@@ -1,0 +1,398 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>InnoDB 索引结构示意图</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, "Segoe UI", "Microsoft YaHei", "PingFang SC", sans-serif;
+    background: #f5f6f8;
+    color: #1f2937;
+    line-height: 1.7;
+    padding: 40px 24px 80px;
+  }
+  .page { max-width: 1120px; margin: 0 auto; }
+
+  h1 {
+    font-size: 26px; font-weight: 700; letter-spacing: -0.3px;
+    color: #111827; margin-bottom: 6px;
+  }
+  .sub { color: #6b7280; font-size: 14px; margin-bottom: 36px; }
+
+  .card {
+    background: #fff; border: 1px solid #e5e7eb; border-radius: 12px;
+    padding: 28px 32px; margin-bottom: 28px;
+    box-shadow: 0 1px 2px rgba(16,24,40,.04);
+  }
+  h2 {
+    font-size: 18px; font-weight: 650; color: #111827;
+    margin-bottom: 6px; display: flex; align-items: center; gap: 10px;
+  }
+  h2 .num {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 26px; height: 26px; border-radius: 7px;
+    background: #eff6ff; color: #2563eb;
+    font-size: 13px; font-weight: 700; flex: 0 0 auto;
+  }
+  .desc { color: #6b7280; font-size: 13.5px; margin-bottom: 22px; }
+
+  figure { margin: 0; }
+  svg { display: block; width: 100%; height: auto; }
+  figcaption {
+    font-size: 12.5px; color: #9ca3af; margin-top: 14px;
+    padding-top: 12px; border-top: 1px dashed #e5e7eb;
+  }
+
+  table { width: 100%; border-collapse: collapse; font-size: 13.5px; margin-top: 8px; }
+  th, td { text-align: left; padding: 10px 14px; border-bottom: 1px solid #eef0f3; vertical-align: top; }
+  th { background: #fafbfc; color: #374151; font-weight: 600; font-size: 12.5px; }
+  td code {
+    background: #f3f4f6; padding: 1px 6px; border-radius: 4px;
+    font-family: "JetBrains Mono", Consolas, monospace; font-size: 12px; color: #b91c1c;
+  }
+  tr:last-child td { border-bottom: none; }
+
+  .tag {
+    display: inline-block; padding: 1px 8px; border-radius: 999px;
+    font-size: 11.5px; font-weight: 600; line-height: 1.8;
+  }
+  .tag-red { background: #fef2f2; color: #b91c1c; }
+  .tag-green { background: #ecfdf5; color: #047857; }
+  .tag-blue { background: #eff6ff; color: #1d4ed8; }
+  .tag-amber { background: #fffbeb; color: #b45309; }
+
+  @media print {
+    body { background: #fff; padding: 0; }
+    .card { box-shadow: none; border-color: #ddd; break-inside: avoid; }
+  }
+</style>
+</head>
+<body>
+<div class="page">
+
+  <h1>InnoDB 索引结构示意图</h1>
+  <div class="sub">B+ 树 · 聚簇索引与二级索引 · 回表过程 · 索引失效场景</div>
+
+  <!-- ============ 一、B+ 树整体结构 ============ -->
+  <div class="card">
+    <h2><span class="num">1</span>B+ 树整体结构（三层，只画关键部分）</h2>
+    <p class="desc">
+      InnoDB 的索引是一棵 B+ 树。非叶子节点只存「键值 + 子页指针」，叶子节点才存数据，
+      并且所有叶子节点用双向链表串起来 —— 这是范围查询快的原因。
+    </p>
+
+    <figure>
+      <svg viewBox="0 0 1040 420" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5"
+                  markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+            <path d="M 0 0 L 10 5 L 0 10 z" fill="#94a3b8"/>
+          </marker>
+          <marker id="ar2" viewBox="0 0 10 10" refX="9" refY="5"
+                  markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+            <path d="M 0 0 L 10 5 L 0 10 z" fill="#2563eb"/>
+          </marker>
+        </defs>
+
+        <!-- ---------- 第 1 层：根节点 ---------- -->
+        <text x="40" y="34" font-size="12" fill="#6b7280" font-weight="600">第 1 层 · 根页（非叶子）</text>
+
+        <rect x="380" y="48" width="280" height="56" rx="8" fill="#eff6ff" stroke="#2563eb" stroke-width="1.5"/>
+        <text x="520" y="72" text-anchor="middle" font-size="12" fill="#1d4ed8" font-weight="600">根节点（索引页）</text>
+        <text x="520" y="92" text-anchor="middle" font-size="13" fill="#1e293b" font-family="monospace">[ 10 | 50 | 90 ]</text>
+
+        <!-- ---------- 第 2 层：中间节点 ---------- -->
+        <text x="40" y="160" font-size="12" fill="#6b7280" font-weight="600">第 2 层 · 中间页（非叶子）</text>
+
+        <rect x="150" y="174" width="170" height="52" rx="8" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5"/>
+        <text x="235" y="205" text-anchor="middle" font-size="12.5" fill="#475569" font-family="monospace">[ 10 | 30 ]</text>
+
+        <rect x="435" y="174" width="170" height="52" rx="8" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5"/>
+        <text x="520" y="205" text-anchor="middle" font-size="12.5" fill="#475569" font-family="monospace">[ 50 | 70 ]</text>
+
+        <rect x="720" y="174" width="170" height="52" rx="8" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5"/>
+        <text x="805" y="205" text-anchor="middle" font-size="12.5" fill="#475569" font-family="monospace">[ 90 | — ]</text>
+
+        <!-- 根 → 中间 的连线 -->
+        <path d="M 470 104 L 250 174" stroke="#94a3b8" stroke-width="1.4" fill="none" marker-end="url(#ar)"/>
+        <path d="M 520 104 L 520 174" stroke="#94a3b8" stroke-width="1.4" fill="none" marker-end="url(#ar)"/>
+        <path d="M 570 104 L 790 174" stroke="#94a3b8" stroke-width="1.4" fill="none" marker-end="url(#ar)"/>
+
+        <!-- ---------- 第 3 层：叶子节点 ---------- -->
+        <text x="40" y="290" font-size="12" fill="#6b7280" font-weight="600">第 3 层 · 叶子页（存数据 / 存主键）</text>
+
+        <rect x="70" y="304" width="190" height="64" rx="8" fill="#ecfdf5" stroke="#059669" stroke-width="1.5"/>
+        <text x="165" y="327" text-anchor="middle" font-size="11.5" fill="#047857" font-weight="600">叶子页 A</text>
+        <text x="165" y="350" text-anchor="middle" font-size="12" fill="#1e293b" font-family="monospace">id 1 · 5 · 8</text>
+
+        <rect x="330" y="304" width="190" height="64" rx="8" fill="#ecfdf5" stroke="#059669" stroke-width="1.5"/>
+        <text x="425" y="327" text-anchor="middle" font-size="11.5" fill="#047857" font-weight="600">叶子页 B</text>
+        <text x="425" y="350" text-anchor="middle" font-size="12" fill="#1e293b" font-family="monospace">id 10 · 20 · 35</text>
+
+        <rect x="600" y="304" width="190" height="64" rx="8" fill="#ecfdf5" stroke="#059669" stroke-width="1.5"/>
+        <text x="695" y="327" text-anchor="middle" font-size="11.5" fill="#047857" font-weight="600">叶子页 C</text>
+        <text x="695" y="350" text-anchor="middle" font-size="12" fill="#1e293b" font-family="monospace">id 50 · 60 · 90</text>
+
+        <!-- 中间 → 叶子连线 -->
+        <path d="M 190 226 L 165 304" stroke="#94a3b8" stroke-width="1.4" fill="none" marker-end="url(#ar)"/>
+        <path d="M 280 226 L 400 304" stroke="#94a3b8" stroke-width="1.4" fill="none" marker-end="url(#ar)"/>
+        <path d="M 490 226 L 450 304" stroke="#94a3b8" stroke-width="1.4" fill="none" marker-end="url(#ar)"/>
+        <path d="M 560 226 L 660 304" stroke="#94a3b8" stroke-width="1.4" fill="none" marker-end="url(#ar)"/>
+        <path d="M 770 226 L 710 304" stroke="#94a3b8" stroke-width="1.4" fill="none" marker-end="url(#ar)"/>
+
+        <!-- 叶子之间的双向链表 -->
+        <path d="M 260 336 L 330 336" stroke="#ea580c" stroke-width="1.8" fill="none" marker-end="url(#ar)"/>
+        <path d="M 330 356 L 260 356" stroke="#ea580c" stroke-width="1.8" fill="none" marker-end="url(#ar)"/>
+        <path d="M 520 336 L 600 336" stroke="#ea580c" stroke-width="1.8" fill="none" marker-end="url(#ar)"/>
+        <path d="M 600 356 L 520 356" stroke="#ea580c" stroke-width="1.8" fill="none" marker-end="url(#ar)"/>
+
+        <text x="295" y="398" text-anchor="middle" font-size="11.5" fill="#ea580c" font-weight="600">双向链表 → 范围查询顺序扫描</text>
+
+        <!-- 右侧说明 -->
+        <rect x="828" y="300" width="180" height="72" rx="8" fill="#fffbeb" stroke="#f59e0b" stroke-width="1.2" stroke-dasharray="4 3"/>
+        <text x="918" y="322" text-anchor="middle" font-size="11.5" fill="#b45309" font-weight="600">为什么是 B+ 树不是 B 树</text>
+        <text x="918" y="342" text-anchor="middle" font-size="11" fill="#92400e">B+ 只有叶子存数据，</text>
+        <text x="918" y="358" text-anchor="middle" font-size="11" fill="#92400e">一个页能塞更多键 → 树更矮</text>
+      </svg>
+      <figcaption>
+        树高通常只有 3~4 层。也就是说查一条记录只要 3~4 次磁盘 IO —— 这是索引快过全表扫描的根本原因。
+      </figcaption>
+    </figure>
+  </div>
+
+  <!-- ============ 二、聚簇索引 vs 二级索引 ============ -->
+  <div class="card">
+    <h2><span class="num">2</span>聚簇索引 vs 二级索引：叶子里存的东西不一样</h2>
+    <p class="desc">
+      这是理解「回表」和「覆盖索引」的前提。两者的叶子节点内容完全不同。
+    </p>
+
+    <figure>
+      <svg viewBox="0 0 1040 330" xmlns="http://www.w3.org/2000/svg">
+        <!-- 左：聚簇索引 -->
+        <text x="40" y="30" font-size="13" fill="#047857" font-weight="700">聚簇索引（主键 id）</text>
+        <text x="40" y="50" font-size="11.5" fill="#6b7280">叶子节点 = 索引列 + 整行数据</text>
+
+        <rect x="40" y="68" width="440" height="46" rx="7" fill="#ecfdf5" stroke="#059669" stroke-width="1.5"/>
+        <text x="60" y="97" font-size="12" fill="#065f46" font-family="monospace">id=4</text>
+        <line x1="120" y1="72" x2="120" y2="110" stroke="#a7f3d0" stroke-width="1.5"/>
+        <text x="136" y="97" font-size="11.5" fill="#065f46" font-family="monospace">李明轩 | 市中心医院 | 主任医师 | 神经内科 | 138… 04 | 1530</text>
+
+        <rect x="40" y="126" width="440" height="46" rx="7" fill="#ecfdf5" stroke="#059669" stroke-width="1.5"/>
+        <text x="60" y="155" font-size="12" fill="#065f46" font-family="monospace">id=5</text>
+        <line x1="120" y1="130" x2="120" y2="168" stroke="#a7f3d0" stroke-width="1.5"/>
+        <text x="136" y="155" font-size="11.5" fill="#065f46" font-family="monospace">张文博 | 市中心医院 | 主治医师 | 神经内科 | 138… 05 | 310</text>
+
+        <text x="40" y="200" font-size="11.5" fill="#047857">↑ 拿到 id 就直接拿到整行了，不存在「再查一次」</text>
+
+        <!-- 右：二级索引 -->
+        <text x="560" y="30" font-size="13" fill="#b45309" font-weight="700">二级索引（hospital）</text>
+        <text x="560" y="50" font-size="11.5" fill="#6b7280">叶子节点 = 索引列 + 主键 id</text>
+
+        <rect x="560" y="68" width="440" height="46" rx="7" fill="#fffbeb" stroke="#f59e0b" stroke-width="1.5"/>
+        <text x="580" y="97" font-size="11.5" fill="#92400e" font-family="monospace">市中心医院</text>
+        <line x1="700" y1="72" x2="700" y2="110" stroke="#fde68a" stroke-width="1.5"/>
+        <text x="716" y="97" font-size="12" fill="#92400e" font-family="monospace">→ id=4</text>
+
+        <rect x="560" y="126" width="440" height="46" rx="7" fill="#fffbeb" stroke="#f59e0b" stroke-width="1.5"/>
+        <text x="580" y="155" font-size="11.5" fill="#92400e" font-family="monospace">市中心医院</text>
+        <line x1="700" y1="130" x2="700" y2="168" stroke="#fde68a" stroke-width="1.5"/>
+        <text x="716" y="155" font-size="12" fill="#92400e" font-family="monospace">→ id=5</text>
+
+        <text x="560" y="200" font-size="11.5" fill="#b45309">↑ 只拿到 id，想要 name 还得回聚簇索引再查一次</text>
+
+        <!-- 中间箭头：回表 -->
+        <path d="M 760 126 C 800 230, 360 250, 300 220" stroke="#2563eb" stroke-width="2"
+              fill="none" stroke-dasharray="6 4"/>
+        <text x="560" y="262" font-size="12.5" fill="#1d4ed8" font-weight="700">回表（Table Lookup）</text>
+        <text x="560" y="282" font-size="11.5" fill="#3b82f6">按拿到的 id 回聚簇索引取整行 → 多一次 B+ 树查找</text>
+      </svg>
+      <figcaption>
+        回表不是「又扫一遍全表」，是按主键再走一次 B+ 树，代价可控但会累加。查 1000 行就回表 1000 次。
+      </figcaption>
+    </figure>
+  </div>
+
+  <!-- ============ 三、覆盖索引 ============ -->
+  <div class="card">
+    <h2><span class="num">3</span>覆盖索引：让回表次数变成 0</h2>
+    <p class="desc">
+      如果 SELECT 要的列全都在索引里，就不需要回表。EXPLAIN 的 Extra 会显示 <code>Using index</code>。
+    </p>
+
+    <figure>
+      <svg viewBox="0 0 1040 250" xmlns="http://www.w3.org/2000/svg">
+        <!-- 左：回表 -->
+        <rect x="40" y="20" width="450" height="196" rx="10" fill="#fef2f2" stroke="#fecaca" stroke-width="1.5"/>
+        <text x="60" y="48" font-size="12.5" fill="#b91c1c" font-weight="700">❌ 需要回表</text>
+        <text x="60" y="74" font-size="12" fill="#7f1d1d" font-family="monospace">SELECT * FROM doctor</text>
+        <text x="60" y="94" font-size="12" fill="#7f1d1d" font-family="monospace">WHERE hospital = '市中心医院'</text>
+
+        <text x="60" y="128" font-size="11.5" fill="#991b1b">1. 走 idx_hospital 找到 id = 4,5,6</text>
+        <text x="60" y="150" font-size="11.5" fill="#991b1b">2. 拿这 3 个 id 回聚簇索引取整行</text>
+        <text x="60" y="172" font-size="11.5" fill="#991b1b">3. 总共 4 次 B+ 树查找</text>
+        <text x="60" y="198" font-size="11.5" fill="#b91c1c" font-weight="600">Extra：无 Using index</text>
+
+        <!-- 右：覆盖索引 -->
+        <rect x="550" y="20" width="450" height="196" rx="10" fill="#ecfdf5" stroke="#a7f3d0" stroke-width="1.5"/>
+        <text x="570" y="48" font-size="12.5" fill="#047857" font-weight="700">✅ 覆盖索引</text>
+        <text x="570" y="74" font-size="12" fill="#065f46" font-family="monospace">SELECT id, hospital FROM doctor</text>
+        <text x="570" y="94" font-size="12" fill="#065f46" font-family="monospace">WHERE hospital = '市中心医院'</text>
+
+        <text x="570" y="128" font-size="11.5" fill="#065f46">1. 走 idx_hospital 找到 id = 4,5,6</text>
+        <text x="570" y="150" font-size="11.5" fill="#065f46">2. 需要的列（id、hospital）索引里都有</text>
+        <text x="570" y="172" font-size="11.5" fill="#065f46">3. 只有 1 次 B+ 树查找，直接返回</text>
+        <text x="570" y="198" font-size="11.5" fill="#047857" font-weight="600">Extra：Using index</text>
+      </svg>
+      <figcaption>
+        这也是「不要写 SELECT *」的真正原因 —— 不是风格问题，是性能问题。
+      </figcaption>
+    </figure>
+  </div>
+
+  <!-- ============ 四、联合索引最左前缀 ============ -->
+  <div class="card">
+    <h2><span class="num">4</span>联合索引 (department, status) 的命中规则</h2>
+    <p class="desc">
+      联合索引相当于按「第一列、第二列」字典序排好的一棵树。跳开第一列，这棵树就没法用了。
+    </p>
+
+    <table>
+      <thead>
+        <tr>
+          <th style="width:42%">查询条件</th>
+          <th style="width:16%">能否命中</th>
+          <th>原因</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><code>WHERE department = ?</code></td>
+          <td><span class="tag tag-green">完全命中</span></td>
+          <td>用到了最左列，索引可以直接定位</td>
+        </tr>
+        <tr>
+          <td><code>WHERE department = ? AND status = ?</code></td>
+          <td><span class="tag tag-green">完全命中</span></td>
+          <td>两列都用上，效率最高</td>
+        </tr>
+        <tr>
+          <td><code>WHERE status = ?</code></td>
+          <td><span class="tag tag-red">失效</span></td>
+          <td>跳过最左列，只能全表扫描</td>
+        </tr>
+        <tr>
+          <td><code>WHERE status = ? AND department = ?</code></td>
+          <td><span class="tag tag-green">命中</span></td>
+          <td>顺序不影响，优化器会自动调整</td>
+        </tr>
+        <tr>
+          <td><code>WHERE department = ? AND status &gt; ?</code></td>
+          <td><span class="tag tag-amber">部分命中</span></td>
+          <td>范围查询会让后面的列失效（这里后面没列了，所以仍算好）</td>
+        </tr>
+        <tr>
+          <td><code>WHERE department LIKE '神经%' AND status = ?</code></td>
+          <td><span class="tag tag-amber">部分命中</span></td>
+          <td>前缀匹配算范围查询，后面的列只能过滤不能定位</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <!-- ============ 五、失效场景 ============ -->
+  <div class="card">
+    <h2><span class="num">5</span>六种索引失效场景（线上最容易踩的排前面）</h2>
+
+    <table>
+      <thead>
+        <tr>
+          <th style="width:26%">场景</th>
+          <th style="width:37%">失效写法</th>
+          <th style="width:37%">正确写法</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong>隐式类型转换</strong><br><span class="tag tag-red">最隐蔽</span></td>
+          <td><code>WHERE phone = 13800008888</code><br>（phone 是 varchar）</td>
+          <td><code>WHERE phone = '13800008888'</code></td>
+        </tr>
+        <tr>
+          <td><strong>索引列上用函数</strong></td>
+          <td><code>WHERE YEAR(create_time) = 2026</code></td>
+          <td><code>WHERE create_time &gt;= '2026-01-01' AND create_time &lt; '2027-01-01'</code></td>
+        </tr>
+        <tr>
+          <td><strong>LIKE 前置百分号</strong></td>
+          <td><code>WHERE hospital LIKE '%中心%'</code></td>
+          <td><code>WHERE hospital LIKE '市中心%'</code></td>
+        </tr>
+        <tr>
+          <td><strong>OR 连接非索引列</strong></td>
+          <td><code>WHERE hospital = ? OR consult_count = ?</code><br>（后者没索引）</td>
+          <td>拆成两条 SQL 用 UNION，或给两列都建索引</td>
+        </tr>
+        <tr>
+          <td><strong>不等于 / NOT IN</strong></td>
+          <td><code>WHERE hospital != '市中心医院'</code></td>
+          <td>通常无法优化，考虑换业务实现</td>
+        </tr>
+        <tr>
+          <td><strong>区分度太低</strong></td>
+          <td>给 <code>status</code>（只有 0/1）建索引</td>
+          <td>优化器会主动放弃，建了也白占空间</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <p class="desc" style="margin-top:18px;margin-bottom:0">
+      <strong>记忆口诀：</strong>列上做运算、类型不一致、左边带百分号、OR 有一边没索引 —— 四个都会让索引白建。
+    </p>
+  </div>
+
+  <!-- ============ 六、总结 ============ -->
+  <div class="card">
+    <h2><span class="num">6</span>一页总结</h2>
+    <table>
+      <tbody>
+        <tr>
+          <td style="width:22%"><strong>为什么快</strong></td>
+          <td>B+ 树矮（3~4 层），查一条记录只需 3~4 次磁盘 IO；叶子链表让范围查询顺序扫</td>
+        </tr>
+        <tr>
+          <td><strong>聚簇 vs 二级</strong></td>
+          <td>聚簇叶子存整行；二级叶子存「索引列 + 主键」</td>
+        </tr>
+        <tr>
+          <td><strong>回表</strong></td>
+          <td>二级索引拿到主键后，回聚簇索引取整行。查 N 行就回表 N 次</td>
+        </tr>
+        <tr>
+          <td><strong>覆盖索引</strong></td>
+          <td>SELECT 的列全在索引里 → 不回表。Extra 显示 <code>Using index</code></td>
+        </tr>
+        <tr>
+          <td><strong>最左前缀</strong></td>
+          <td>(a,b,c) 能用 a / a+b / a+b+c，不能用 b、c、b+c</td>
+        </tr>
+        <tr>
+          <td><strong>什么时候加</strong></td>
+          <td>WHERE / JOIN 关联列 / ORDER BY / GROUP BY 高频列；区分度 &gt; 10%</td>
+        </tr>
+        <tr>
+          <td><strong>什么时候别加</strong></td>
+          <td>写多读少的表、区分度低的列、已经很宽的联合索引再加列</td>
+        </tr>
+        <tr>
+          <td><strong>索引的代价</strong></td>
+          <td>每个索引都会拖慢 INSERT/UPDATE/DELETE，还占磁盘。不是越多越好</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+</div>
+</body>
+</html>

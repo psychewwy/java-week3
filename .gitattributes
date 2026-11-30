@@ -1,0 +1,10 @@
+# 统一换行符为 LF，避免 Windows 下每次提交都报 "LF will be replaced by CRLF"
+* text=auto eol=lf
+
+# 明确二进制文件，不要做换行符转换
+*.jar binary
+*.png binary
+*.jpg binary
+*.gif binary
+*.ico binary
+*.class binary

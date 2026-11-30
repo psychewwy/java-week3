@@ -1,0 +1,37 @@
+# ---- 编译产物 ----
+target/
+*.class
+*.jar
+!.mvn/wrapper/maven-wrapper.jar
+out/
+build/
+
+# ---- IDE ----
+.idea/
+*.iml
+*.ipr
+*.iws
+.vscode/
+.settings/
+.classpath
+.project
+
+# ---- 系统 ----
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# ---- 日志 ----
+*.log
+logs/
+
+# ---- 本地数据库配置 ----
+# 注意：src/main/resources/druid.properties 是提交进仓库的，
+# 里面的 password 是占位符。
+#
+# ⚠️ 如果你把真实密码写进去了，别提交这个改动：
+#    用 `git checkout -- src/main/resources/druid.properties` 还原
+#    或者运行程序时用命令行传： -Ddb.password=你的密码
+#
+# 如果一定要本地保留真实密码，可以复制一份 druid-local.properties（已被忽略）：
+druid-local.properties

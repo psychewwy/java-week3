@@ -1,0 +1,98 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <groupId>com.week3</groupId>
+    <artifactId>java-week3</artifactId>
+    <version>1.0.0</version>
+    <packaging>jar</packaging>
+    <name>java-week3</name>
+    <description>第三周 Java 8 新特性 / JDBC 与 Druid / 事务与索引</description>
+
+    <properties>
+        <maven.compiler.source>1.8</maven.compiler.source>
+        <maven.compiler.target>1.8</maven.compiler.target>
+        <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+        <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
+    </properties>
+
+    <dependencies>
+        <!--
+          MySQL 驱动：JDBC 连接 MySQL 必须。
+          ⚠️ 8.x 驱动的类名是 com.mysql.cj.jdbc.Driver，5.x 是 com.mysql.jdbc.Driver。
+             驱动版本要和数据库版本对齐，MySQL 8 用 8.x 驱动。
+          ⚠️ 8.x 驱动必须显式关 SSL（useSSL=false）和时区（serverTimezone），
+             否则启动就报 Connector/J 的时区异常——这是最高频的坑。
+        -->
+        <dependency>
+            <groupId>mysql</groupId>
+            <artifactId>mysql-connector-java</artifactId>
+            <version>8.0.29</version>
+        </dependency>
+
+        <!--
+          Druid 连接池：阿里开源，国内项目用得最多（Spring Boot 里配 spring.datasource.druid.*）。
+          核心作用：预先建好 N 个连接放进池子，用的时候借、用完还，
+          避免每次都 new Connection（建立 TCP + 认证，一次几十毫秒）。
+        -->
+        <dependency>
+            <groupId>com.alibaba</groupId>
+            <artifactId>druid</artifactId>
+            <version>1.2.20</version>
+        </dependency>
+
+        <!-- 日志门面：Druid 内部依赖它，不引会报 NoClassDefFoundError -->
+        <dependency>
+            <groupId>org.slf4j</groupId>
+            <artifactId>slf4j-simple</artifactId>
+            <version>1.7.36</version>
+        </dependency>
+
+        <!--
+          H2 内存数据库：只在测试里用。
+          作用：单元测试不需要真连 MySQL，H2 以 MySQL 兼容模式跑同样的 SQL，
+                验证 DAO 逻辑对不对。公司项目里做 DAO 层测试也是这个套路。
+        -->
+        <dependency>
+            <groupId>com.h2database</groupId>
+            <artifactId>h2</artifactId>
+            <version>2.1.214</version>
+            <scope>test</scope>
+        </dependency>
+
+        <dependency>
+            <groupId>org.junit.jupiter</groupId>
+            <artifactId>junit-jupiter</artifactId>
+            <version>5.9.3</version>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <plugins>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-surefire-plugin</artifactId>
+                <version>3.1.2</version>
+            </plugin>
+
+            <!-- 命令行跑单个类：mvn exec:java -Dexec.mainClass=com.week3.stream.StreamDemo -->
+            <plugin>
+                <groupId>org.codehaus.mojo</groupId>
+                <artifactId>exec-maven-plugin</artifactId>
+                <version>3.1.0</version>
+                <configuration>
+                    <fork>true</fork>
+                    <systemProperties>
+                        <systemProperty>
+                            <key>file.encoding</key>
+                            <value>UTF-8</value>
+                        </systemProperty>
+                    </systemProperties>
+                </configuration>
+            </plugin>
+        </plugins>
+    </build>
+</project>
