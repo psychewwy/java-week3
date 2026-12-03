@@ -95,7 +95,7 @@ class StreamPracticeTest {
     }
 
     @Test
-    @DisplayName("TODO 1：各医院在岗人数（市中心医院有一条停用，所以是 2）")
+    @DisplayName("练习题 1（已补全）：各医院在岗人数（市中心医院有一条停用，所以是 2）")
     void activeByHospital() {
         Map<String, Long> result = StreamPractice.activeDoctorsByHospital(doctors);
         assertEquals(3L, result.get("市第一人民医院"));
@@ -104,7 +104,7 @@ class StreamPracticeTest {
     }
 
     @Test
-    @DisplayName("TODO 2：id → 姓名 Map")
+    @DisplayName("练习题 2（已补全）：id → 姓名 Map")
     void toIdNameMap() {
         Map<Long, String> result = StreamPractice.toIdNameMap(doctors);
         assertEquals(8, result.size());

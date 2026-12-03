@@ -228,7 +228,7 @@ public class StreamPractice {
         System.out.println("[18] 重名医生：" + (duplicates.isEmpty() ? "无" : duplicates));
 
         // ============================================================
-        // 场景 19（TODO 一）：统计「每家医院的在岗医生数」，只算 status=1
+        // 场景 19（练习题 1，已补全）：统计「每家医院的在岗医生数」，只算 status=1
         // ============================================================
         // 提示：先 filter 再 groupingBy，或者 groupingBy 后对每组 filter 再 count
         // 目标输出形如：{市第一人民医院=3, 市中心医院=2, 仁和中医医院=2}
@@ -236,7 +236,7 @@ public class StreamPractice {
         System.out.println("[19] 各医院在岗人数：" + activeByHospital);
 
         // ============================================================
-        // 场景 20（TODO 二）：把医生列表转成 Map<id, name>
+        // 场景 20（练习题 2，已补全）：把医生列表转成 Map<id, name>
         // ============================================================
         // 提示：Collectors.toMap(Doctor::getId, Doctor::getName)
         //       ⚠️ toMap 遇到重复 key 会抛 IllegalStateException，要传第三个参数决定保留谁
@@ -245,11 +245,12 @@ public class StreamPractice {
     }
 
     // ================================================================
-    // 两个方法留给你自己实现（已给出提示，实现完取消下面的注释即可）
+    // 下面是两个 Stream 练习题的参考答案，均已补全并通过单元测试。
+    // 自己练习时，可以先删除方法体，再按照注释中的思路重新实现。
     // ================================================================
 
     /**
-     * 【TODO 1】统计每家医院的在岗医生数。
+     * 【练习题 1｜已补全】统计每家医院的在岗医生数。
      *
      * <pre>
      * 思路：doctors.stream()
@@ -266,7 +267,7 @@ public class StreamPractice {
     }
 
     /**
-     * 【TODO 2】把医生列表转成 id → 姓名 的 Map。
+     * 【练习题 2｜已补全】把医生列表转成 id → 姓名 的 Map。
      *
      * <pre>
      * 思路：Collectors.toMap(Doctor::getId, Doctor::getName)
